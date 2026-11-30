@@ -1448,3 +1448,38 @@ textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--prima
   :root:not([data-theme="dark"]) .section-hint { max-width: none; margin-bottom: 14px; }
   .toolbar > div:empty { display: none; }
 }
+
+/* ===== Grão (cafeeiro em anel) e chama da ofensiva ===== */
+.grao-svg, .chama-svg { display: block; max-width: 100%; height: auto; }
+.grao-anel { transition: stroke-dashoffset 600ms ease; }
+.grao-selo { font-family: var(--font-display); font-weight: 700; }
+.chama-numero { font-family: var(--font-display); font-weight: 500; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .grao-anel { transition: none; }
+}
+
+/* Página de revisão (index.html?grao=1): sempre escura, no lugar do app */
+:root body.grao-revisao-ativa { background: #0C0E13; color: #F4F1EC; color-scheme: dark; }
+body.grao-revisao-ativa > :not(.grao-revisao) { display: none !important; }
+.grao-revisao {
+  max-width: 960px; margin: 0 auto;
+  padding: calc(24px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom));
+}
+.grao-revisao h1 { font-size: 24px; margin-bottom: 4px; }
+.grao-revisao h2 { font-size: 15px; margin: 32px 0 12px; }
+.grao-revisao-nota { margin: 0; font-size: 14px; color: #9AA3B5; }
+.grao-revisao-grade, .grao-revisao-chamas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 560px) {
+  .grao-revisao-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grao-revisao-chamas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 900px) {
+  .grao-revisao-grade { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+.grao-revisao-item { margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.grao-revisao-item figcaption { font-size: 13px; color: #9AA3B5; }
+.grao-revisao-chamas .grao-revisao-item { background: #14171F; border: 1px solid #2A3140; border-radius: 18px; padding: 14px 8px 10px; }
+.grao-revisao-teste { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.grao-revisao-teste p { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.grao-revisao-botoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.grao-revisao-botoes button { padding: 10px 16px; font-size: 14px; font-weight: 600; color: #F4F1EC; background: #1B212C; border: 1px solid #2A3140; border-radius: 12px; }

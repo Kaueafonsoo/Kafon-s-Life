@@ -12,6 +12,16 @@ const EMOJIS_META = ['🎯', '🛡️', '✈️', '🏠', '🚗', '🎓', '💍'
 
 const VALOR_OCULTO = 'R$ •••••';
 
+/* Níveis do Grão (XP mínimo de cada um). Por enquanto moram só aqui; depois vão para o banco. */
+const GRAO_NIVEIS = {
+  1: { nome: 'Começando', xpMinimo: 0 },
+  2: { nome: 'Aprendiz', xpMinimo: 100 },
+  3: { nome: 'Organizado', xpMinimo: 500 },
+  4: { nome: 'Equilibrado', xpMinimo: 1500 },
+  5: { nome: 'Estrategista', xpMinimo: 4000 },
+  6: { nome: 'Lenda da Grana', xpMinimo: 10000 },
+};
+
 /* ---------- Estado ---------- */
 
 let state = {
@@ -2205,6 +2215,265 @@ function renderAll() {
   renderContasTudo();
 }
 
+/* ---------- Grão: o cafeeiro dentro do anel de progresso ---------- */
+
+/* ARTE PROVISÓRIA (guia para o ilustrador). Para trocar o desenho de uma fase, mexa só no bloco dela em GRAO_FASES.
+   Dentro do disco a origem (0,0) é o centro, o raio é 48 e tudo que passar disso é recortado. */
+
+const GRAO_RAIO_ANEL = 54;
+const GRAO_COMPRIMENTO_ANEL = 2 * Math.PI * GRAO_RAIO_ANEL;
+const GRAO_OURO = '#D4A94A';
+
+/* O que muda em cada estado. queda = quantos graus as folhas caem; anel = cor do progresso (null: usa a cor do nível). */
+const GRAO_ESTADOS = {
+  feliz: { queda: 0, folha: null, contorno: '#1B5E20', folhaOpacidade: 1, frutos: 'normais', brilhos: true,
+    anel: null, trilha: '#2A3140', anelOpacidade: 1, grao: ['#B07A48', '#4A2813'] },
+  cansado: { queda: 10, folha: null, contorno: '#1B5E20', folhaOpacidade: 1, frutos: 'normais', brilhos: true,
+    anel: '#6FAF84', trilha: '#2A3140', anelOpacidade: 1, grao: ['#B07A48', '#4A2813'] },
+  murcho: { queda: 25, folha: '#A9A34A', contorno: '#6F6A2C', folhaOpacidade: 1, frutos: 'escuros', brilhos: false,
+    anel: '#5E7A73', trilha: '#2A3140', anelOpacidade: 1, grao: ['#7E5532', '#321A0C'], coberto: true },
+  seco: { queda: 40, folha: '#7A5B34', contorno: '#4F3A20', folhaOpacidade: 1, frutos: 'secos', brilhos: false,
+    anel: null, trilha: '#3F4A57', anelOpacidade: 0.3, grao: ['#4F3522', '#1F1008'] },
+  dormindo: { queda: 0, folha: null, contorno: '#1B5E20', folhaOpacidade: 0.8, frutos: 'normais', brilhos: true,
+    anel: '#5B7FA8', trilha: '#2A3140', anelOpacidade: 1, grao: ['#B07A48', '#4A2813'] },
+};
+
+/* ----- Peças do desenho ----- */
+
+const GRAO_TERRA = '<path d="M-48,28 C-30,22 -12,25 0,26 C14,24 30,22 48,28 L48,50 L-48,50 Z" fill="#4A3322"/>';
+
+/** Folha no ponto (x, y). "tom" escolhe um dos três verdes; nos estados murcho e seco a cor é a do estado. */
+function graoFolha(e, x, y, angulo, tom = 1, escala = 0.9) {
+  const paraADireita = Math.cos(angulo * Math.PI / 180) >= 0;
+  const caida = paraADireita ? angulo + e.queda : angulo - e.queda; // cair é girar na direção do chão
+  const cor = e.folha || ['#2E7D32', '#388E3C', '#43A047'][tom];
+  const lado = paraADireita ? 1 : -1; // espelha o brilho para ele ficar sempre na parte de cima
+  const brilho = e.folha ? '' : '<path d="M6,-2.8 C10,-4.5 14,-4.3 17,-2.6" fill="none" stroke="#C8EFC9" stroke-width="0.9" stroke-linecap="round" opacity="0.45"/>';
+  return `<g transform="translate(${x},${y}) rotate(${caida}) scale(${escala})" opacity="${e.folhaOpacidade}">`
+    + `<g transform="scale(1,${lado})"><path d="M0,0 C5,-6 16,-7 24,0 C16,7 5,6 0,0 Z" fill="${cor}" stroke="${e.contorno}" stroke-width="0.8"/>`
+    + `<path d="M1,0 L21,0" fill="none" stroke="${e.contorno}" stroke-width="0.8"/>${brilho}</g></g>`;
+}
+
+function graoCereja(e, x, y, raio, cor) {
+  const cores = {
+    normais: { vermelha: ['#D62828', '#8B1A1A'], dourada: ['#F2B632', '#B07A12'] },
+    escuros: { vermelha: ['#8B2A2A', '#561818'], dourada: ['#8F7A3A', '#5C4E22'] },
+    secos: { vermelha: ['#4A2E22', '#2B1A12'], dourada: ['#4A2E22', '#2B1A12'] },
+  };
+  const [fundo, borda] = cores[e.frutos][cor];
+  const r = e.frutos === 'secos' ? raio * 0.85 : raio;
+  const reflexo = e.frutos === 'normais' ? `<circle cx="${x - r * 0.35}" cy="${y - r * 0.35}" r="${r * 0.28}" fill="#FFFFFF" opacity="0.5"/>` : '';
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="${fundo}" stroke="${borda}" stroke-width="0.8"/>${reflexo}`;
+}
+
+/** Três cerejas juntas; "lado" (1 ou -1) vira o cacho para a direita ou para a esquerda. */
+function graoCacho(e, x, y, cor, lado = 1) {
+  return graoCereja(e, x, y, 3.5, cor) + graoCereja(e, x + 5.4 * lado, y + 1.6, 3, cor) + graoCereja(e, x + 1.8 * lado, y + 5.2, 3.2, cor);
+}
+
+function graoFlor(e, x, y) {
+  if (e.frutos === 'secos') return '';
+  if (e.frutos === 'escuros') { // flor fechada: um botão
+    return `<ellipse cx="${x}" cy="${y}" rx="1.3" ry="2.2" fill="#D3CEBF"/><path d="M${x - 1.5},${y + 1} Q${x},${y + 3.6} ${x + 1.5},${y + 1} Z" fill="#6F6A2C"/>`;
+  }
+  return `<circle cx="${x}" cy="${y}" r="2" fill="#F6F3EA"/><circle cx="${x}" cy="${y}" r="0.8" fill="${GRAO_OURO}"/>`;
+}
+
+/** Brilho de quatro pontas. */
+function graoBrilho(x, y, tamanho, cor = '#FFF1B8') {
+  return `<path transform="translate(${x},${y}) scale(${tamanho / 6})" d="M0,-6 C0.7,-1.9 1.9,-0.7 6,0 C1.9,0.7 0.7,1.9 0,6 C-0.7,1.9 -1.9,0.7 -6,0 C-1.9,-0.7 -0.7,-1.9 0,-6 Z" fill="${cor}"/>`;
+}
+
+function graoSemente(e, cx, cy, rx, ry, giro) {
+  return `<g transform="translate(${cx},${cy}) rotate(${giro})">`
+    + `<ellipse rx="${rx}" ry="${ry}" fill="url(#${e.gradiente})" stroke="#24120A" stroke-width="0.8"/>`
+    + `<path d="M0,${-ry + 2} C${-rx * 0.5},${-ry * 0.3} ${rx * 0.5},${ry * 0.3} 0,${ry - 2}" fill="none" stroke="#24120A" stroke-width="${rx * 0.16}" stroke-linecap="round"/></g>`;
+}
+
+/** Tronco, três andares de galhos e as folhas: base das fases 4, 5 e 6. */
+function graoCopa(e) {
+  const galho = (d, largura) => `<path d="${d}" fill="none" stroke="#6B4A2F" stroke-width="${largura}" stroke-linecap="round"/>`;
+  let svg = galho('M0,36 C0,16 0,0 0,-22', 5);
+  [16, 2, -10].forEach((no, andar) => {
+    const ponta = no - 6;
+    svg += galho(`M0,${no} Q7,${no - 1} 14,${ponta}`, 2.2) + galho(`M0,${no} Q-7,${no - 1} -14,${ponta}`, 2.2)
+      + graoFolha(e, 14, ponta, -15, andar === 2 ? 2 : 0) + graoFolha(e, 14, ponta, -50, andar === 0 ? 1 : 2)
+      + graoFolha(e, -14, ponta, -165, andar === 2 ? 2 : 0) + graoFolha(e, -14, ponta, -130, andar === 0 ? 1 : 2);
+  });
+  return svg + graoFolha(e, 0, -22, -78, 2) + graoFolha(e, 0, -22, -102, 1);
+}
+
+/* ----- Uma função por fase ----- */
+
+const GRAO_FASES = {
+  // 1. Grão de café meio enterrado
+  1: (e) => graoSemente(e, 0, 20, 17, 22, -14) + GRAO_TERRA
+    + (e.coberto ? '<g fill="#5A3F2B" stroke="#2E1F14" stroke-width="0.8"><path d="M-30,30 C-21,15 -12,18 -5,11 C3,17 11,7 18,16 C23,20 26,24 31,30 C10,27 -10,27 -30,30 Z"/><circle cx="-8" cy="4" r="2.8"/><circle cx="5" cy="1" r="2"/><circle cx="12" cy="7" r="2.4"/></g>' : ''),
+
+  // 2. Broto saindo do grão rachado
+  2: (e) => '<path d="M0,19 C0,16 0,14 0,11" fill="none" stroke="#6B4A2F" stroke-width="2.2" stroke-linecap="round"/>'
+    + graoSemente(e, 0, 24, 13, 10, -6)
+    + '<path d="M-1,14.5 L2,18 L-2.5,21.5 L1.5,25 L-0.5,28" fill="none" stroke="#150A04" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>'
+    + graoFolha(e, 0, 12, -145, 1, 0.6) + graoFolha(e, 0, 12, -35, 2, 0.6) + GRAO_TERRA
+    + (e.coberto ? '<g fill="#5A3F2B" stroke="#2E1F14" stroke-width="0.8"><path d="M-22,29 C-15,19 -8,23 -3,19 C3,24 10,17 22,29 C8,27 -8,27 -22,29 Z"/><circle cx="-8" cy="17" r="2"/><circle cx="9" cy="16" r="1.7"/></g>' : ''),
+
+  // 3. Planta jovem
+  3: (e) => '<path d="M0,36 C0,16 0,0 0,-14" fill="none" stroke="#6B4A2F" stroke-width="3.5" stroke-linecap="round"/>'
+    + graoFolha(e, 0, 14, -30, 0) + graoFolha(e, 0, 14, -150, 0)
+    + graoFolha(e, 0, 0, -55, 1) + graoFolha(e, 0, 0, -125, 1)
+    + graoFolha(e, 0, -13, -70, 2, 0.8) + graoFolha(e, 0, -13, -110, 2, 0.8)
+    + GRAO_TERRA,
+
+  // 4. Cafeeiro em flor
+  4: (e) => graoCopa(e)
+    + [[-6, 11], [8, 14], [-3, 19], [6, -1], [-8, 0], [2, 5], [-5, -14], [7, -11], [1, -6]].map(([x, y]) => graoFlor(e, x, y)).join('')
+    + GRAO_TERRA,
+
+  // 5. Cafeeiro com cerejas vermelhas
+  5: (e) => graoCopa(e)
+    + graoCacho(e, -6, 13, 'vermelha', -1) + graoCacho(e, 7, 10, 'vermelha') + graoCacho(e, 5, -2, 'vermelha')
+    + graoCacho(e, -8, -5, 'vermelha', -1) + graoCacho(e, -1, -15, 'vermelha')
+    + GRAO_TERRA,
+
+  // 6. Cafeeiro dourado
+  6: (e) => graoCopa(e)
+    + graoCacho(e, -6, 13, 'dourada', -1) + graoCacho(e, 7, 10, 'dourada') + graoCacho(e, 5, -2, 'dourada')
+    + graoCacho(e, -8, -5, 'dourada', -1) + graoCacho(e, -1, -15, 'dourada')
+    + (e.brilhos ? graoBrilho(-28, -26, 6) + graoBrilho(27, -31, 4.5) : '')
+    + GRAO_TERRA,
+};
+
+let graoContador = 0; // deixa únicos os ids de recorte e gradiente quando há vários Grãos na tela
+
+/** Devolve o SVG do Grão (azulejo 160x148). nivel: 1 a 6; xp: total; estado: feliz, cansado, murcho, seco ou dormindo;
+    tamanho: largura em pixels. */
+function renderGrao({ nivel = 1, xp = 0, estado = 'feliz', tamanho = 160 } = {}) {
+  const n = Math.min(6, Math.max(1, Math.round(Number(nivel)) || 1));
+  const nomeEstado = Object.prototype.hasOwnProperty.call(GRAO_ESTADOS, estado) ? estado : 'feliz';
+  const largura = Number(tamanho) > 0 ? Number(tamanho) : 160;
+  const proximo = GRAO_NIVEIS[n + 1];
+  const minimo = GRAO_NIVEIS[n].xpMinimo;
+  const progresso = proximo ? Math.min(1, Math.max(0, ((Number(xp) || 0) - minimo) / (proximo.xpMinimo - minimo))) : 1;
+
+  const sufixo = ++graoContador;
+  const e = { ...GRAO_ESTADOS[nomeEstado], gradiente: `grao-gradiente-${sufixo}` };
+  const recorte = `grao-recorte-${sufixo}`;
+  // Estados com cor própria usam a deles; feliz (e o progresso fraco do seco) usa verde, ou dourado no último nível.
+  const corAnel = e.anel || (proximo ? '#7BD88F' : GRAO_OURO);
+
+  const descricao = `Grão no nível ${n}, ${GRAO_NIVEIS[n].nome}, ${nomeEstado}, `
+    + (proximo ? `${Math.floor(progresso * 100)}% do caminho para o nível ${n + 1}` : 'nível máximo');
+
+  // Último nível: segundo anel fino e brilhos em volta
+  const enfeiteMaximo = proximo ? '' :
+    `<circle cx="80" cy="74" r="60" fill="none" stroke="${GRAO_OURO}" stroke-width="1.5" opacity="${nomeEstado === 'seco' ? 0.3 : 1}"/>`
+    + (e.brilhos ? graoBrilho(23, 28, 5.5) + graoBrilho(139, 41, 4) + graoBrilho(27, 117, 3.5) : '');
+
+  return `<svg class="grao-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 148" width="${largura}" height="${largura * 148 / 160}" role="img" aria-label="${descricao}" data-nivel="${n}">`
+    + `<defs><clipPath id="${recorte}"><circle r="48"/></clipPath>`
+    + `<linearGradient id="${e.gradiente}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${e.grao[0]}"/><stop offset="1" stop-color="${e.grao[1]}"/></linearGradient></defs>`
+    + '<rect x="0.5" y="0.5" width="159" height="147" rx="22" fill="#14171F" stroke="#2A3140"/>'
+    + `<circle cx="80" cy="74" r="${GRAO_RAIO_ANEL}" fill="none" stroke="${e.trilha}" stroke-width="6"/>`
+    + `<circle class="grao-anel" cx="80" cy="74" r="${GRAO_RAIO_ANEL}" fill="none" stroke="${corAnel}" stroke-width="6" stroke-linecap="round"`
+    + ` stroke-opacity="${progresso > 0 ? e.anelOpacidade : 0}" stroke-dasharray="${GRAO_COMPRIMENTO_ANEL.toFixed(2)}"`
+    + ` style="stroke-dashoffset: ${(GRAO_COMPRIMENTO_ANEL * (1 - progresso)).toFixed(2)}px" transform="rotate(-90 80 74)"/>`
+    + enfeiteMaximo
+    + '<circle cx="80" cy="74" r="48" fill="#1B212C"/>'
+    + `<g transform="translate(80,74)" clip-path="url(#${recorte})">${GRAO_FASES[n](e)}</g>`
+    + `<circle cx="118" cy="112" r="12" fill="#14171F" stroke="${GRAO_OURO}" stroke-width="1.5"/>`
+    + `<text class="grao-selo" x="118" y="112" dy="0.36em" text-anchor="middle" font-size="13" fill="#F2C75C">${n}</text>`
+    + '</svg>';
+}
+
+/** Desenha o Grão dentro de um elemento. Se já havia um ali, o anel anima do ponto antigo até o novo
+    (ao subir de nível, começa do zero). */
+function mostrarGrao(elemento, opcoes) {
+  const antigo = elemento.querySelector('.grao-anel');
+  const nivelAntigo = antigo && antigo.closest('svg').dataset.nivel;
+  const pontoAntigo = antigo && antigo.style.strokeDashoffset;
+  elemento.innerHTML = renderGrao(opcoes);
+  if (!antigo) return;
+  const anel = elemento.querySelector('.grao-anel');
+  const destino = anel.style.strokeDashoffset;
+  const mesmoNivel = anel.closest('svg').dataset.nivel === nivelAntigo;
+  anel.style.transition = 'none';
+  anel.style.strokeDashoffset = mesmoNivel ? pontoAntigo : `${GRAO_COMPRIMENTO_ANEL.toFixed(2)}px`;
+  getComputedStyle(anel).getPropertyValue('stroke-dashoffset'); // faz o navegador registrar o ponto de partida
+  anel.style.transition = '';
+  anel.style.strokeDashoffset = destino;
+}
+
+/* ---------- Chama da ofensiva ---------- */
+
+const CHAMA_CAMADAS = [
+  'M0,-50 C6,-30 26,-18 26,8 C26,28 14,40 0,40 C-14,40 -26,28 -26,8 C-26,-6 -16,-14 -12,-28 C-8,-20 -4,-18 -2,-26 C-1,-34 -2,-42 0,-50 Z',
+  'M0,-26 C4,-12 17,-6 17,12 C17,28 9,36 0,36 C-9,36 -17,28 -17,12 C-17,2 -10,-4 -6,-14 C-3,-8 0,-8 0,-26 Z',
+  'M0,-2 C3,6 10,10 10,22 C10,32 5,36 0,36 C-5,36 -10,32 -10,22 C-10,14 -4,10 0,-2 Z',
+];
+
+/** Devolve o SVG da chama com o número de dias ao lado. tamanho: largura em pixels (com até 3 algarismos). */
+function renderChama({ dias = 0, tamanho = 120 } = {}) {
+  const d = Math.max(0, Math.floor(Number(dias) || 0));
+  const largura = Number(tamanho) > 0 ? Number(tamanho) : 120;
+  const fase = d >= 30 ? { escala: 1.05, cores: ['#D4A94A', '#F2C75C', '#FFF1B8'] }
+    : d >= 7 ? { escala: 0.85, cores: ['#E8742A', '#F2A93B', '#FFE08A'] }
+      : d >= 1 ? { escala: 0.62, cores: ['#E8742A', '#F2A93B', '#FFE08A'] }
+        : { escala: 0.4, cores: ['#3A4150', '#4A5263', '#6B3A22'] }; // apagada, só a brasa
+  const dourada = d >= 30;
+  const descricao = d === 0 ? 'Ofensiva apagada: 0 dias seguidos' : `Ofensiva de ${d} ${d === 1 ? 'dia seguido' : 'dias seguidos'}`;
+  const base = 157; // largura do desenho com até 3 algarismos; números maiores alargam sem encolher a chama
+  const total = base + Math.max(0, String(d).length - 3) * 27;
+
+  return `<svg class="chama-svg" xmlns="http://www.w3.org/2000/svg" viewBox="-34 -60 ${total} 106" width="${largura * total / base}" height="${largura * 106 / base}" role="img" aria-label="${descricao}">`
+    // cresce a partir da base, para todas ficarem apoiadas na mesma linha
+    + `<g transform="translate(0,40) scale(${fase.escala}) translate(0,-40)">${CHAMA_CAMADAS.map((c, i) => `<path d="${c}" fill="${fase.cores[i]}"/>`).join('')}</g>`
+    + (dourada ? graoBrilho(-24, -35, 6, '#F2C75C') + graoBrilho(23, -43, 4.5, '#F2C75C') : '')
+    + `<text class="chama-numero" x="37" y="38" font-size="44" fill="${dourada ? GRAO_OURO : 'currentColor'}">${d}</text>`
+    + '</svg>';
+}
+
+/* ---------- Página de revisão do Grão (index.html?grao=1) ---------- */
+
+/** Mostra todos os níveis, estados e chamas para conferência. Não aparece em menu e não fala com o Supabase. */
+function mostrarRevisaoGrao() {
+  const estados = Object.keys(GRAO_ESTADOS);
+  const niveis = Object.keys(GRAO_NIVEIS).map(Number);
+  // Cada nível aparece com 40% do caminho andado, para o anel ficar visível
+  const xpDeExemplo = (n) => GRAO_NIVEIS[n + 1]
+    ? GRAO_NIVEIS[n].xpMinimo + (GRAO_NIVEIS[n + 1].xpMinimo - GRAO_NIVEIS[n].xpMinimo) * 0.4
+    : GRAO_NIVEIS[n].xpMinimo + 2000;
+  const cartao = (desenho, legenda) => `<figure class="grao-revisao-item">${desenho}<figcaption>${legenda}</figcaption></figure>`;
+
+  const pagina = document.createElement('main');
+  pagina.className = 'grao-revisao';
+  pagina.innerHTML = '<h1>Revisão do Grão</h1><p class="grao-revisao-nota">Desenho provisório, só para conferência.</p>'
+    + '<h2>Teste do anel</h2><div class="grao-revisao-teste"><div id="grao-teste"></div><p id="grao-teste-legenda" aria-live="polite"></p>'
+    + '<div class="grao-revisao-botoes"><button type="button" id="grao-teste-mais">Ganhar XP</button><button type="button" id="grao-teste-zerar">Voltar ao começo</button></div></div>'
+    + '<h2>Chama da ofensiva</h2><div class="grao-revisao-chamas">'
+    + [0, 3, 12, 45].map((d) => cartao(renderChama({ dias: d }), `${d} ${d === 1 ? 'dia' : 'dias'}`)).join('') + '</div>'
+    + niveis.map((n) => `<h2>Nível ${n}: ${GRAO_NIVEIS[n].nome} (a partir de ${GRAO_NIVEIS[n].xpMinimo.toLocaleString('pt-BR')} XP)</h2><div class="grao-revisao-grade">`
+      + estados.map((estado) => cartao(renderGrao({ nivel: n, xp: xpDeExemplo(n), estado }), estado)).join('') + '</div>').join('');
+
+  document.body.classList.add('grao-revisao-ativa');
+  document.body.appendChild(pagina);
+  document.title = 'Revisão do Grão — GRANA';
+
+  let xp = 0;
+  const desenhar = () => {
+    const nivel = niveis.filter((n) => xp >= GRAO_NIVEIS[n].xpMinimo).pop();
+    mostrarGrao(document.getElementById('grao-teste'), { nivel, xp, tamanho: 220 });
+    document.getElementById('grao-teste-legenda').textContent = `${xp.toLocaleString('pt-BR')} XP, nível ${nivel}`;
+  };
+  document.getElementById('grao-teste-mais').addEventListener('click', () => {
+    const nivel = niveis.filter((n) => xp >= GRAO_NIVEIS[n].xpMinimo).pop();
+    const proximo = GRAO_NIVEIS[nivel + 1];
+    xp += proximo ? (proximo.xpMinimo - GRAO_NIVEIS[nivel].xpMinimo) / 4 : 500; // quatro toques por nível
+    desenhar();
+  });
+  document.getElementById('grao-teste-zerar').addEventListener('click', () => { xp = 0; desenhar(); });
+  desenhar();
+}
+
 /* ---------- Init ---------- */
 
 async function onSessionReady() {
@@ -2286,6 +2555,12 @@ function aoMudarEstadoAuth(event, newSession) {
 }
 
 function init() {
+  // Página escondida de revisão do desenho: para antes de ligar o app e de criar o cliente do Supabase.
+  if (new URLSearchParams(location.search).get('grao') === '1') {
+    mostrarRevisaoGrao();
+    return;
+  }
+
   // Aplica o último tema conhecido (guardado localmente) antes de qualquer coisa,
   // pra não piscar em claro e só depois trocar pra escuro quando os dados da
   // conta chegarem do Supabase — a leitura de verdade acontece em onSessionReady.
