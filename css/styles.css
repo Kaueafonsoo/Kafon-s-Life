@@ -1449,37 +1449,85 @@ textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--prima
   .toolbar > div:empty { display: none; }
 }
 
-/* ===== Grão (cafeeiro em anel) e chama da ofensiva ===== */
+/* ===== Grão (moeda com espiga) e chama da ofensiva ===== */
 .grao-svg, .chama-svg { display: block; max-width: 100%; height: auto; }
-.grao-anel { transition: stroke-dashoffset 600ms ease; }
-.grao-selo { font-family: var(--font-display); font-weight: 700; }
+.grao-anel { transition: stroke-dasharray 600ms ease; }
+.grao-centro, .chama-centro { transform-box: fill-box; transform-origin: center; }
+.chama-fx { transform-box: fill-box; transform-origin: 50% 100%; }
+
+/* Cenas dos estados */
+.grao-sobe-desce { animation: grao-bob 2.6s ease-in-out infinite; }
+.grao-sobe-desce-lento { animation: grao-bob 4.5s ease-in-out infinite; }
+.grao-respira { animation: grao-br 3.6s ease-in-out infinite; }
+.grao-pisca { animation: grao-tw 2.2s ease-in-out infinite; }
+.grao-ponto { animation: grao-bl 1.4s ease-in-out infinite; }
+.grao-gota { animation: grao-dr 1.3s ease-in infinite; }
+.grao-z { opacity: 0; animation: grao-zz 3.6s ease-out infinite; }
+.grao-clarao { pointer-events: none; animation: grao-clarao .45s ease-out forwards; }
+
+/* Comemoração da chama */
+.chama-estouro { transform-box: view-box; transform-origin: 48px 84px; animation: chama-pop .85s cubic-bezier(.2, .9, .3, 1.2) both; }
+.chama-celebracao { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
+.chama-caixa { flex: none; width: 200px; max-width: 100%; border-radius: 14px; }
+.chama-treme { animation: chama-shk .5s linear; }
+.chama-faixa { flex: 1; min-width: 200px; min-height: 64px; }
+.chama-faixa-entra { animation: chama-ban .7s ease-out both; }
+.chama-faixa-etapa { font-size: 13px; opacity: 0.75; }
+.chama-faixa-texto { font-size: 18px; font-weight: 500; }
 .chama-numero { font-family: var(--font-display); font-weight: 500; font-variant-numeric: tabular-nums; }
+.chama-ardente { color: #E02A1C; }
+
+/* Aba escondida, ou chamas além do limite: pausa */
+.grao-pausado .grao-svg *, .grao-pausado .chama-svg *, .grao-pausado .chama-celebracao *,
+.chama-parada * { animation-play-state: paused !important; }
+
+@keyframes chama-fl { 0%, 100% { transform: scale(1, 1) skewX(0); } 30% { transform: scale(.95, 1.07) skewX(2.5deg); } 60% { transform: scale(1.04, .96) skewX(-2deg); } }
+@keyframes chama-sp { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+@keyframes chama-sp1 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.4); } }
+@keyframes chama-gl { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
+@keyframes chama-sm { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: .55; } 100% { opacity: 0; transform: translateY(-12px); } }
+@keyframes chama-pop { 0% { transform: scale(.1); opacity: 0; } 55% { transform: scale(1.3); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes chama-fla { 0% { opacity: .8; transform: scale(.3); } 100% { opacity: 0; transform: scale(2.3); } }
+@keyframes chama-bu { 0% { opacity: .9; transform: scale(.2); } 100% { opacity: 0; transform: scale(3.2); } }
+@keyframes chama-shk { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(-3px, 2px); } 40% { transform: translate(3px, -2px); } 60% { transform: translate(-2px, -1px); } 80% { transform: translate(2px, 1px); } }
+@keyframes chama-ban { 0% { opacity: 0; transform: translateY(10px); } 100% { opacity: 1; transform: translateY(0); } }
+@keyframes grao-tw { 0%, 100% { opacity: .15; transform: scale(.4); } 50% { opacity: 1; transform: scale(1); } }
+@keyframes grao-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.8px); } }
+@keyframes grao-bl { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+@keyframes grao-dr { 0% { opacity: 0; transform: translateY(0); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(11px); } }
+@keyframes grao-zz { 0% { opacity: 0; transform: translate(0, 5px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(6px, -12px); } }
+@keyframes grao-br { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+@keyframes grao-clarao { 0% { opacity: .8; transform: scale(.3); } 100% { opacity: 0; transform: scale(2.3); } }
+
 @media (prefers-reduced-motion: reduce) {
   .grao-anel { transition: none; }
+  .grao-svg *, .chama-svg *, .chama-celebracao * { animation: none !important; }
 }
 
 /* Página de revisão (index.html?grao=1): sempre escura, no lugar do app */
-:root body.grao-revisao-ativa { background: #0C0E13; color: #F4F1EC; color-scheme: dark; }
+:root body.grao-revisao-ativa { background: #0E1117; color: #F4F1EC; color-scheme: dark; }
 body.grao-revisao-ativa > :not(.grao-revisao) { display: none !important; }
 .grao-revisao {
-  max-width: 960px; margin: 0 auto;
+  max-width: 720px; margin: 0 auto;
   padding: calc(24px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom));
 }
 .grao-revisao h1 { font-size: 24px; margin-bottom: 4px; }
 .grao-revisao h2 { font-size: 15px; margin: 32px 0 12px; }
-.grao-revisao-nota { margin: 0; font-size: 14px; color: #9AA3B5; }
-.grao-revisao-grade, .grao-revisao-chamas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-@media (min-width: 560px) {
-  .grao-revisao-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .grao-revisao-chamas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@media (min-width: 900px) {
-  .grao-revisao-grade { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-}
-.grao-revisao-item { margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
-.grao-revisao-item figcaption { font-size: 13px; color: #9AA3B5; }
-.grao-revisao-chamas .grao-revisao-item { background: #14171F; border: 1px solid #2A3140; border-radius: 18px; padding: 14px 8px 10px; }
+.grao-revisao h3 { font-size: 13px; font-weight: 500; margin: 16px 0 8px; position: sticky; left: 0; }
+.grao-revisao figure { margin: 0; }
+.grao-revisao figcaption { margin-top: 4px; font-size: 12px; text-align: center; color: #9AA3B2; }
+.grao-revisao-nota { margin: 0; font-size: 14px; color: #9AA3B2; }
+/* No celular a grade de 5 colunas rola para o lado, com cada desenho no tamanho certo */
+.grao-revisao-rolagem { overflow-x: auto; padding-bottom: 4px; }
+.grao-revisao-grade { display: grid; grid-template-columns: repeat(5, 96px); gap: 10px; width: max-content; }
+.grao-revisao-pequenos { display: grid; grid-template-columns: auto 32px 40px 64px; align-items: center; justify-content: start; gap: 10px 16px; font-size: 13px; }
+.grao-revisao-chamas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 640px) { .grao-revisao-chamas { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.grao-revisao-chamas figure { background: #14171F; border: 1px solid #2A3140; border-radius: 14px; padding: 8px 4px 10px; }
+.grao-revisao-chama { display: flex; align-items: center; justify-content: center; gap: 2px; }
+.grao-revisao-chama .chama-svg { flex-shrink: 1; min-width: 0; }
+.grao-revisao-chama .chama-numero { font-size: 30px; }
 .grao-revisao-teste { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .grao-revisao-teste p { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
-.grao-revisao-botoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.grao-revisao-botoes button { padding: 10px 16px; font-size: 14px; font-weight: 600; color: #F4F1EC; background: #1B212C; border: 1px solid #2A3140; border-radius: 12px; }
+.grao-revisao-botoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 12px; }
+.grao-revisao-botoes button { padding: 10px 16px; font-size: 14px; font-weight: 600; color: #F4F1EC; background: #1B212C; border: 1px solid #47506A; border-radius: 12px; }
