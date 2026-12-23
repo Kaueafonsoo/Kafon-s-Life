@@ -24,6 +24,7 @@
     "@capacitor/splash-screen": "^8.0.2",
     "@capacitor/status-bar": "^8.0.4",
     "@capgo/capacitor-native-biometric": "^8.9.3",
+    "@electric-sql/pglite": "0.3.16",
     "esbuild-wasm": "^0.28.2"
   }
 }
