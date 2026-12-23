@@ -2218,7 +2218,7 @@ function renderAll() {
 /* ---------- Grão: a moeda com a espiga de trigo, dentro do anel de progresso ---------- */
 
 /* ARTE PROVISÓRIA (guia para o ilustrador), copiada do desenho aprovado em grana-simbolo.html.
-   Cada parte é um bloco separado: graoMoeda (a moeda), graoEspiga (a espiga), graoPedra (a pedra) e uma cena por estado.
+   Cada parte é um bloco separado: graoMoeda (a moeda), graoEspiga (a espiga), graoEspigaPedra (a espiga de pedras, níveis 4 a 6) e uma cena por estado.
    O azulejo tem 96x96, a origem (0,0) é o centro e o disco tem raio 39. */
 
 const GRAO_COMPRIMENTO_ANEL = 194.8; // 2π · 31 (raio do anel)
@@ -2229,7 +2229,7 @@ const GRAO_MATERIAIS = {
   cobre: { f: '#B87333', r: '#8C4A1F', d: '#5E2F12', c: '#E0A06A' },
   prata: { f: '#C0C8D4', r: '#7F8898', d: '#4F5766', c: '#EEF3FA' },
   ouro: { f: '#D4A94A', r: '#B07A12', d: '#7A520A', c: '#F2C75C' },
-  // Pedras: l = face iluminada, d = sombra, t = mesa (face de cima), c = cor do anel
+  // Pedras: l = face iluminada, d = sombra, t = centro do grão, c = cor do anel
   rubi: { l: '#FF7D8E', d: '#6E0C1F', t: '#E8445C', c: '#FF7D8E' },
   safira: { l: '#9CC4FF', d: '#14357F', t: '#3F7FE0', c: '#8FB8FF' },
   diamante: { l: '#FFFFFF', d: '#6FA3C4', t: '#D9F1FF', c: '#BFE6FF' },
@@ -2261,44 +2261,33 @@ function graoDeTrigo(x, y, giro, cor) {
   return `<ellipse cx="0" cy="0" rx="2.2" ry="4" fill="${cor}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${giro})"/>`;
 }
 
-/** Espiga inteira (níveis 1 a 3) ou curta, embaixo da pedra (níveis 4 a 6). */
-function graoEspiga(cor, comPedra) {
+/** Espiga de metal (níveis 1 a 3). */
+function graoEspiga(cor) {
   const pares = (alturas, x) => alturas.map((y) => graoDeTrigo(-x, y, -35, cor) + graoDeTrigo(x, y, 35, cor)).join('');
-  if (comPedra) return `<path d="M0,23 L0,0" stroke="${cor}" stroke-width="1.5" fill="none"/>` + pares([19, 12, 5], 4.6);
   return `<path d="M0,17 L0,-12" stroke="${cor}" stroke-width="1.4" fill="none"/>` + graoDeTrigo(0, -16, 0, cor) + pares([-8, -1, 6], 4.5);
 }
 
-/* ----- A pedra ----- */
+/* ----- A espiga de pedra (níveis 4 a 6): cada grão é a própria pedra lapidada ----- */
 
-/** Octógono lapidado num aro de ouro, com as facetas iluminadas pelo canto superior esquerdo. */
-function graoPedra(pedra, metal, raio, cx, cy) {
-  const meio = raio / 2;
-  const ponto = (r, graus) => {
-    const a = graus * Math.PI / 180;
-    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
-  };
-  const lista = (pontos) => pontos.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
-  const fora = [];
-  const mesa = [];
-  for (let k = 0; k < 8; k++) {
-    fora.push(ponto(raio, k * 45 - 90));
-    mesa.push(ponto(meio, k * 45 - 90 + 22.5));
-  }
-  const direcao = (t) => {
-    const x = (t[0][0] + t[1][0] + t[2][0]) / 3 - cx;
-    const y = (t[0][1] + t[1][1] + t[2][1]) / 3 - cy;
-    return Math.atan2(y, x) * 180 / Math.PI;
-  };
-  let svg = `<circle cx="${cx}" cy="${cy}" r="${raio + 2.5}" fill="${metal.d}" stroke="${metal.r}" stroke-width="1.2"/>`;
-  for (let k = 0; k < 8; k++) {
-    [[fora[k], fora[(k + 1) % 8], mesa[k]], [mesa[(k + 7) % 8], fora[k], mesa[k]]].forEach((faceta, j) => {
-      const luz = (Math.cos((direcao(faceta) + 135) * Math.PI / 180) + 1) / 2;
-      svg += `<polygon points="${lista(faceta)}" fill="${graoMisturar(pedra.d, pedra.l, j ? luz * 0.8 : luz)}" stroke="${pedra.d}" stroke-width=".5" stroke-linejoin="round"/>`;
-    });
-  }
-  return svg + `<polygon points="${lista(mesa)}" fill="${pedra.t}" stroke="${pedra.d}" stroke-width=".6"/>`
-    + `<polygon points="${lista(fora)}" fill="none" stroke="${pedra.d}" stroke-width="1.2" stroke-linejoin="round"/>`
-    + `<path d="M${cx - meio * 0.6},${cy - meio * 0.15} L${cx - meio * 0.1},${cy - meio * 0.65} L${cx + meio * 0.1},${cy - meio * 0.3} Z" fill="#fff" opacity=".6"/>`;
+/** Um grão pontudo nas duas pontas, lapidado, com a luz vindo do alto à esquerda. */
+function graoPedra(x, y, giro, escala, pedra, metal) {
+  const contorno = 'M0,-5 C3.3,-2.5 3.3,2.5 0,5 C-3.3,2.5 -3.3,-2.5 0,-5 Z';
+  return `<g transform="translate(${x} ${y}) rotate(${giro}) scale(${escala})">`
+    + `<path d="${contorno}" fill="${metal.d}" stroke="${metal.d}" stroke-width="1.8" stroke-linejoin="round"/>`
+    + `<path d="M0,-5 C-3.3,-2.5 -3.3,2.5 0,5 Z" fill="${graoMisturar(pedra.d, pedra.l, 0.9)}"/>`
+    + `<path d="M0,-5 C3.3,-2.5 3.3,2.5 0,5 Z" fill="${graoMisturar(pedra.d, pedra.l, 0.12)}"/>`
+    + `<path d="M0,-5 L-3.1,-1.2 L0,-.2 Z" fill="${graoMisturar(pedra.l, '#ffffff', 0.35)}"/>`
+    + `<path d="M0,5 L3.1,1.2 L0,.2 Z" fill="${graoMisturar(pedra.d, '#000000', 0.25)}"/>`
+    + `<path d="M0,-2.3 L1.6,0 L0,2.3 L-1.6,0 Z" fill="${pedra.t}" opacity=".9"/>`
+    + `<path d="${contorno}" fill="none" stroke="${pedra.d}" stroke-width=".55" stroke-linejoin="round"/>`
+    + '<ellipse cx="-1.3" cy="-2.6" rx=".7" ry="1.3" fill="#fff" opacity=".85" transform="rotate(25 -1.3 -2.6)"/></g>';
+}
+
+/** Haste com cinco grãos de pedra: um no topo e dois pares. */
+function graoEspigaPedra(pedra, metal) {
+  return `<path d="M0,21 L0,-8" stroke="${metal.d}" stroke-width="1.8" fill="none"/>`
+    + graoPedra(0, -14, 0, 2.1, pedra, metal)
+    + [-1, 10].map((y) => graoPedra(-6.2, y, -32, 1.6, pedra, metal) + graoPedra(6.2, y, 32, 1.6, pedra, metal)).join('');
 }
 
 /* ----- Enfeites ----- */
@@ -2412,7 +2401,7 @@ function renderGrao({ nivel = 1, xp = 0, estado = 'feliz', tamanho = 96 } = {}) 
   const corAnel = e.anel || (pedraNova || metalNovo).c;
   const opacidadeAnel = e.anelOpacidade || 1;
 
-  let gravacao = graoEspiga(metal.d, !!pedra) + (pedra ? graoPedra(pedra, metal, 12.5, 0, -9) : '');
+  let gravacao = pedra ? graoEspigaPedra(pedra, metal) : graoEspiga(metal.d);
   if (e.pendida) gravacao = `<g transform="rotate(${e.pendida} 0 23)">${gravacao}</g>`;
   if (e.manchas) gravacao += graoManchas(...e.manchas);
   const classes = !parado && e.movimento ? `grao-centro ${e.movimento}` : 'grao-centro';
