@@ -51,7 +51,7 @@ insert into public.jogo_acoes (codigo, nome, xp, xp_min, xp_max, limite_tipo, li
   ('orcamento_do_mes',      'Orçamento do mês',                30, null, null, 'mes',      1,    false, true,  true),
   ('mes_no_azul',           'Fechar o mês no azul',            40, null, null, 'mes',      1,    false, false, false),
   ('desistir_compra_impulso', 'Desistir de compra por impulso', 20, null, null, 'semana',  1,    false, true,  true),
-  ('meta_batida',           'Meta batida',                    100, null, null, 'por_item', 1,    false, true,  true),
+  ('meta_batida',           'Meta batida',                    100, null, null, 'mes',      1,    false, true,  true),
   ('meta_compra_concluida', 'Meta de compra concluída',        50, null, null, 'por_item', 1,    false, true,  true),
   ('desafio_semana',        'Desafio da semana',               60, 60,   80,   'semana',   1,    false, true,  true),
   ('medalha',               'Medalha',                         20, 20,   150,  'por_item', 1,    false, false, false),

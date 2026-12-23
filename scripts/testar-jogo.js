@@ -482,10 +482,11 @@ teste('cartão: comprar não dá ponto; pagar a fatura no prazo dá, uma vez por
   assert.strictEqual((await ativos(u, 'fatura_paga_em_dia')).length, 1);
 });
 
-teste('metas: guardar a partir de R$ 5 (1 por dia) e meta batida uma vez', async () => {
+teste('metas: guardar a partir de R$ 5 (1 por dia) e meta batida uma por mês', async () => {
   const u = await novo();
-  const [m] = await comoApp(u, () => q(`insert into metas (user_id, nome, valor_meta, valor_atual, data_prevista) values ($1,'viagem',100,0,'2027-06-01') returning id`, [u]));
-  const guardar = (v) => comoApp(u, () => q('update metas set valor_atual=$2 where id=$1', [m.id, v]));
+  const novaMeta = async () => (await comoApp(u, () => um(`insert into metas (user_id, nome, valor_meta, valor_atual, data_prevista) values ($1,'viagem',100,0,'2027-06-01') returning id`, [u]))).id;
+  const m = await novaMeta();
+  const guardar = (v, id = m) => comoApp(u, () => q('update metas set valor_atual=$2 where id=$1', [id, v]));
   assert.strictEqual(await xp(u), 0);
   await guardar(4);
   assert.strictEqual((await ativos(u, 'guardar_em_meta')).length, 0);
@@ -498,6 +499,15 @@ teste('metas: guardar a partir de R$ 5 (1 por dia) e meta batida uma vez', async
   await guardar(10);
   await guardar(100);
   assert.strictEqual((await ativos(u, 'meta_batida')).length, 1);
+  await guardar(100, await novaMeta());
+  assert.strictEqual((await ativos(u, 'meta_batida')).length, 1, 'a segunda meta do mesmo mês não pontua');
+
+  await relogio(dia(30)); // mês seguinte
+  await guardar(10);
+  await guardar(100);
+  assert.strictEqual((await ativos(u, 'meta_batida')).length, 1, 'a mesma meta não pontua de novo');
+  await guardar(100, await novaMeta());
+  assert.deepStrictEqual((await ativos(u, 'meta_batida')).map(e => e.xp), [100, 100], 'no mês novo, outra meta pontua');
 });
 
 teste('orçamento: 30 XP uma vez por mês, com 3 categorias ou mais', async () => {
